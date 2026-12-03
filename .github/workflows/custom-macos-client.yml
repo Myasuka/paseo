@@ -401,6 +401,7 @@ jobs:
           \`\`\`
 
           ### Included Customizations
+          - **Local Workspace Diff Base Branch Picker**: Switch the comparison base branch (local or remote refs) directly from the Changes header on local / non-Paseo-worktree checkouts with client-side persistence, compatible with unmodified upstream `v0.17.4+` daemons.
           - **LaTeX / KaTeX MathML Rendering (Chat & Markdown Preview)**: Native \`<math>\` MathML rendering for \`\$...$\` inline and \`\$\$...\$\$\` display formulas (including CJK-adjacent math and \`aligned\`/\`pmatrix\`), strict currency & shell \`\$\` protection, server + client Chat Find indexing for Unicode math symbols (\`α\`, \`θ\`, \`≤\`), and \`Cmd+C\` LaTeX source copy.
           - **Markdown Preview Find (\`Cmd+F\`)**: In-pane search bar with CSS Custom Highlight API highlighting, pane-focus-safe Selection fallback, match navigation (\`Enter\` / \`Shift+Enter\`), and auto-scroll.
           - **Changes Diff Find (\`Cmd+F\`)**: Full-model literal case-insensitive search across all diff hunks (including offscreen rows) with Canvas box highlights and vertical/horizontal auto-scroll.
