@@ -19,7 +19,9 @@ interface Props {
   serverId: string;
   workspaceId?: string | null;
   cwd: string;
-  baseRef: string;
+  baseRef: string | null;
+  mode?: "worktree" | "local";
+  onSelectLocalBase?: (ref: string) => void;
 }
 
 const ThemedLoadingSpinner = withUnistyles(LoadingSpinner);
@@ -30,14 +32,23 @@ function refLabel(ref: string): string {
   return ref.replace(/^refs\/(heads|remotes)\//, "");
 }
 
-export function WorkspaceBaseBranchPicker({ serverId, workspaceId, cwd, baseRef }: Props) {
+export function WorkspaceBaseBranchPicker({
+  serverId,
+  workspaceId,
+  cwd,
+  baseRef,
+  mode = "worktree",
+  onSelectLocalBase,
+}: Props) {
   const { t } = useTranslation();
   const client = useHostRuntimeClient(serverId);
   const connected = useHostRuntimeIsConnected(serverId);
+  const isLocalMode = mode === "local";
   // COMPAT(workspaceBaseBranch): added after v0.11.2, remove gate after 2027-10-14.
   const supported = useSessionStore(
     (state) => state.sessions[serverId]?.serverInfo?.features?.workspaceBaseBranch === true,
   );
+  const canPick = isLocalMode ? Boolean(onSelectLocalBase) : supported && Boolean(workspaceId);
   const queryClient = useQueryClient();
   const anchorRef = useRef<View>(null);
   const [open, setOpen] = useState(false);
@@ -56,7 +67,7 @@ export function WorkspaceBaseBranchPicker({ serverId, workspaceId, cwd, baseRef 
       if (result.error) throw new Error(result.error);
       return result.branches;
     },
-    enabled: open && supported && connected && Boolean(client),
+    enabled: open && canPick && connected && Boolean(client),
     retry: false,
     dataShape: "value",
     staleTimeMs: 0,
@@ -75,9 +86,9 @@ export function WorkspaceBaseBranchPicker({ serverId, workspaceId, cwd, baseRef 
     () => (branches.data ?? []).map((ref) => ({ id: ref, label: refLabel(ref) })),
     [branches.data],
   );
-  const error = mutation.error ?? branches.error;
+  const error = (isLocalMode ? null : mutation.error) ?? branches.error;
   const title = t("workspace.git.diff.baseBranch.title");
-  const label = refLabel(baseRef).replace(/^origin\//, "");
+  const label = baseRef ? refLabel(baseRef).replace(/^origin\//, "") : t("workspace.git.diff.base");
 
   const { reset, mutate, isPending } = mutation;
   const { refetch, isError } = branches;
@@ -88,9 +99,14 @@ export function WorkspaceBaseBranchPicker({ serverId, workspaceId, cwd, baseRef 
   }, [reset]);
   const handleSelect = useCallback(
     (ref: string) => {
+      if (isLocalMode) {
+        onSelectLocalBase?.(ref);
+        setOpen(false);
+        return;
+      }
       if (!isPending) mutate(ref);
     },
-    [isPending, mutate],
+    [isLocalMode, isPending, mutate, onSelectLocalBase],
   );
   const handleRetry = useCallback(() => {
     void refetch();
@@ -128,7 +144,7 @@ export function WorkspaceBaseBranchPicker({ serverId, workspaceId, cwd, baseRef 
     [t, isPending, error, isError, handleRetry],
   );
 
-  if (!supported || !workspaceId) return <Text style={styles.text}>{label}</Text>;
+  if (!canPick) return baseRef ? <Text style={styles.text}>{label}</Text> : null;
 
   return (
     <View ref={anchorRef} collapsable={false} style={styles.anchor}>
@@ -136,16 +152,16 @@ export function WorkspaceBaseBranchPicker({ serverId, workspaceId, cwd, baseRef 
         testID="workspace-base-branch-trigger"
         label={label}
         open={open}
-        disabled={!connected || mutation.isPending}
+        disabled={isLocalMode ? !connected : !connected || mutation.isPending}
         accessibilityRole="button"
         accessibilityLabel={title}
         onPress={handleOpen}
       />
       <Combobox
         options={options}
-        value={baseRef}
+        value={baseRef ?? ""}
         onSelect={handleSelect}
-        keepOpenOnSelect
+        keepOpenOnSelect={!isLocalMode}
         searchable
         onSearchQueryChange={setSearch}
         searchPlaceholder={t("branchSwitcher.searchPlaceholder")}
