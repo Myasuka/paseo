@@ -479,6 +479,7 @@ interface ChangesRepositoryToolbarModel {
   branchName: string | null;
   cwd: string;
   gitActions: GitActions | null;
+  onSelectLocalBase?: (ref: string) => void;
   pullRequest: ChangesPullRequestLinkModel | null;
   serverId: string;
   workspaceId?: string | null;
@@ -514,6 +515,7 @@ interface BuildChangesHeaderModelInput {
   onOpenPullRequest: () => void;
   onSelectBase: () => void;
   onSelectAll: () => void;
+  onSelectLocalBase?: (ref: string) => void;
   onSelectUncommitted: () => void;
   pullRequest: PrHint | null;
   selectedDiffStat: { additions: number; deletions: number } | null;
@@ -532,6 +534,7 @@ function buildChangesHeaderModel(input: BuildChangesHeaderModelInput): {
       branchName: input.branchName,
       cwd: input.cwd,
       gitActions: input.compact ? input.gitActions : null,
+      onSelectLocalBase: input.onSelectLocalBase,
       pullRequest: input.pullRequest
         ? { ...input.pullRequest, onOpen: input.onOpenPullRequest }
         : null,
@@ -668,7 +671,7 @@ function ChangesRepositoryToolbar({
           isGitCheckout
           testID="changes-branch-switcher"
         />
-        {model.baseRef && model.isWorktree ? (
+        {model.isWorktree && !model.baseRef ? null : (
           <>
             <ThemedArrowRight size={14} uniProps={extraMutedIconColorMapping} />
             <WorkspaceBaseBranchPicker
@@ -676,9 +679,11 @@ function ChangesRepositoryToolbar({
               workspaceId={model.workspaceId}
               cwd={model.cwd}
               baseRef={model.baseRef}
+              mode={model.isWorktree ? "worktree" : "local"}
+              onSelectLocalBase={model.isWorktree ? undefined : model.onSelectLocalBase}
             />
           </>
-        ) : null}
+        )}
       </ChangesToolbarLeading>
       <ChangesToolbarTrailing>
         {model.pullRequest ? (
@@ -1590,6 +1595,7 @@ export function ChangesSurface({
     notGit,
     statusErrorMessage,
     baseRef,
+    selectLocalBaseRef,
     currentBranchName,
     diffMode,
     selectUncommitted: handleSelectUncommitted,
@@ -1953,6 +1959,7 @@ export function ChangesSurface({
         onOpenPullRequest: handleOpenPullRequest,
         onSelectBase: handleSelectBase,
         onSelectAll: handleSelectAll,
+        onSelectLocalBase: selectLocalBaseRef,
         onSelectUncommitted: handleSelectUncommitted,
         pullRequest: selectPrHintFromStatus(pullRequestStatus, forge),
         selectedDiffStat,
@@ -1970,6 +1977,7 @@ export function ChangesSurface({
       handleOpenPullRequest,
       handleSelectBase,
       handleSelectAll,
+      selectLocalBaseRef,
       handleSelectUncommitted,
       isMobile,
       forge,

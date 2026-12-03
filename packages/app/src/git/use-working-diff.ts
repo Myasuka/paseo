@@ -13,6 +13,7 @@ import { useSessionStore } from "@/stores/session-store";
 import { diffEntryHeaders } from "./diff-snapshot";
 import { useCheckoutDiffQuery } from "@/git/use-diff-query";
 import { useCheckoutStatusQuery } from "@/git/use-status-query";
+import { useWorkingDiffBase, resolveEffectiveWorkingDiffBaseRef } from "@/git/working-diff-base";
 import { useWorkingDiffComparison } from "@/git/working-diff-comparison";
 
 interface UseWorkingDiffOptions {
@@ -50,7 +51,25 @@ export function useWorkingDiff({
     (state) => state.sessions[serverId]?.serverInfo?.features?.diffSubscription === true,
   );
   // COMPAT(diffSubscription): added in v0.15.0, remove after 2027-05-06.
-  const baseRef = (modernDiff ? gitStatus?.comparisonBaseRef : gitStatus?.baseRef) ?? undefined;
+  const defaultBaseRef =
+    (modernDiff ? gitStatus?.comparisonBaseRef : gitStatus?.baseRef) ?? undefined;
+  const isManagedWorktree = gitStatus?.isPaseoOwnedWorktree === true;
+  const { baseOverride, selectBaseRef: selectLocalBaseOverride } = useWorkingDiffBase({
+    serverId,
+    workspaceId,
+    cwd,
+  });
+  const baseRef = resolveEffectiveWorkingDiffBaseRef({
+    isManagedWorktree,
+    defaultBaseRef,
+    localBaseOverride: baseOverride,
+  });
+  const selectLocalBaseRef = useCallback(
+    (nextBaseRef: string) => {
+      selectLocalBaseOverride(nextBaseRef, defaultBaseRef);
+    },
+    [defaultBaseRef, selectLocalBaseOverride],
+  );
   const currentBranchName =
     gitStatus?.currentBranch && gitStatus.currentBranch !== "HEAD" ? gitStatus.currentBranch : null;
 
@@ -114,6 +133,7 @@ export function useWorkingDiff({
     notGit,
     statusErrorMessage,
     baseRef,
+    selectLocalBaseRef,
     currentBranchName,
     diffMode,
     selectUncommitted,
