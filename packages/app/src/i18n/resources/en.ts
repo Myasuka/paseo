@@ -467,6 +467,8 @@ export const en = {
     },
     turnFooter: {
       workedFor: "Worked for {{duration}}",
+      completedAt: "Ended {{timestamp}}",
+      workedForAt: "Worked for {{duration}} · Ended {{timestamp}}",
     },
     providerSwitch: {
       switched: "Switched from {{from}} to {{to}}",

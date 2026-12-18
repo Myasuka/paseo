@@ -468,6 +468,8 @@ export const zhCN: TranslationResources = {
     },
     turnFooter: {
       workedFor: "工作了 {{duration}}",
+      completedAt: "完成于 {{timestamp}}",
+      workedForAt: "工作了 {{duration}} · 完成于 {{timestamp}}",
     },
     providerSwitch: {
       switched: "已从 {{from}} 切换到 {{to}}",

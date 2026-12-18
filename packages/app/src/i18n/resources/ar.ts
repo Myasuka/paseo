@@ -468,6 +468,8 @@ export const ar: TranslationResources = {
     },
     turnFooter: {
       workedFor: "عمل لمدة {{duration}}",
+      completedAt: "انتهى {{timestamp}}",
+      workedForAt: "عمل لمدة {{duration}} · انتهى {{timestamp}}",
     },
     providerSwitch: {
       switched: "تم التبديل من {{from}} إلى {{to}}",

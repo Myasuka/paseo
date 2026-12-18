@@ -472,6 +472,8 @@ export const ptBR: TranslationResources = {
     },
     turnFooter: {
       workedFor: "Trabalhou por {{duration}}",
+      completedAt: "Concluído {{timestamp}}",
+      workedForAt: "Trabalhou por {{duration}} · Concluído {{timestamp}}",
     },
     providerSwitch: {
       switched: "Trocado de {{from}} para {{to}}",
