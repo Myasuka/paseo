@@ -80,7 +80,6 @@ jobs:
               -c.publish.owner=Myasuka \
               -c.publish.repo=paseo \
               -c.mac.identity=- \
-              -c.mac.hardenedRuntime=false \
               -c.mac.notarize=false
           )
           rm -rf packages/desktop/release
@@ -181,7 +180,6 @@ jobs:
               -c.publish.owner=Myasuka \
               -c.publish.repo=paseo \
               -c.mac.identity=- \
-              -c.mac.hardenedRuntime=false \
               -c.mac.notarize=false
           )
 
