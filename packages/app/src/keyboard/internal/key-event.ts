@@ -15,6 +15,8 @@ export interface KeyboardShortcutContext {
   usesDesktopBindings: boolean;
   focusScope: KeyboardFocusScope;
   commandCenterOpen: boolean;
+  messageInputEmpty?: boolean;
+  overlayOpen?: boolean;
 }
 
 /** The fields of a key press that matching reads, from any key source. */

@@ -24,6 +24,10 @@ export interface WhenClause {
   /** Focus is on a terminal. */
   terminal?: boolean;
   commandCenter?: boolean;
+  /** Focus is on an empty message input. */
+  messageInputEmpty?: boolean;
+  /** Whether a modal/popover overlay is currently open. */
+  overlayOpen?: boolean;
   focusScope?: KeyboardFocusScope | readonly KeyboardFocusScope[];
   /** A named action scope that must be active, such as `"inbox/list"`. */
   scope?: string | readonly string[];
@@ -51,6 +55,15 @@ function matchesContext(clause: WhenClause, context: KeyboardShortcutContext): b
   if (clause.mac !== undefined && clause.mac !== context.isMac) return false;
   if (clause.desktop !== undefined && clause.desktop !== context.usesDesktopBindings) return false;
   if (clause.commandCenter !== undefined && clause.commandCenter !== context.commandCenterOpen) {
+    return false;
+  }
+  if (
+    clause.messageInputEmpty !== undefined &&
+    clause.messageInputEmpty !== (context.messageInputEmpty === true)
+  ) {
+    return false;
+  }
+  if (clause.overlayOpen !== undefined && clause.overlayOpen !== (context.overlayOpen === true)) {
     return false;
   }
   if (
@@ -167,6 +180,8 @@ function clausesOverlap(left: WhenClause, right: WhenClause): boolean {
   if (!booleansOverlap(left.mac, right.mac)) return false;
   if (!booleansOverlap(left.desktop, right.desktop)) return false;
   if (!booleansOverlap(left.commandCenter, right.commandCenter)) return false;
+  if (!booleansOverlap(left.messageInputEmpty, right.messageInputEmpty)) return false;
+  if (!booleansOverlap(left.overlayOpen, right.overlayOpen)) return false;
   if (!scopesOverlap(left.scope, right.scope)) return false;
   const rightFocus = allowedFocusScopes(right);
   return [...allowedFocusScopes(left)].some((focusScope) => rightFocus.has(focusScope));

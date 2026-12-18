@@ -339,6 +339,53 @@ export const CORE_BINDINGS: readonly KeybindingInput[] = [
     combo: "Alt+Shift+]",
     when: { mac: true, desktop: false, commandCenter: false },
   },
+  // macOS custom arrow-key aliases: Cmd+Option+Arrow works globally; plain Cmd+Arrow works
+  // outside editable/terminal/browser surfaces and from an empty chat composer, preserving
+  // browsing focus for continuous tab cycling.
+  {
+    id: "workspace-tab-navigate-relative-cmd-alt-arrow-left-mac",
+    actionId: "paseo/workspace.tab.previous",
+    combo: "Cmd+Alt+ArrowLeft",
+    when: { mac: true, commandCenter: false, overlayOpen: false },
+  },
+  {
+    id: "workspace-tab-navigate-relative-cmd-alt-arrow-right-mac",
+    actionId: "paseo/workspace.tab.next",
+    combo: "Cmd+Alt+ArrowRight",
+    when: { mac: true, commandCenter: false, overlayOpen: false },
+  },
+  {
+    id: "workspace-tab-navigate-relative-cmd-arrow-left-mac",
+    actionId: "paseo/workspace.tab.previous",
+    combo: "Cmd+ArrowLeft",
+    preserveBrowsingFocus: true,
+    when: [
+      { mac: true, commandCenter: false, overlayOpen: false, focusScope: "other" },
+      {
+        mac: true,
+        commandCenter: false,
+        overlayOpen: false,
+        focusScope: "message-input",
+        messageInputEmpty: true,
+      },
+    ],
+  },
+  {
+    id: "workspace-tab-navigate-relative-cmd-arrow-right-mac",
+    actionId: "paseo/workspace.tab.next",
+    combo: "Cmd+ArrowRight",
+    preserveBrowsingFocus: true,
+    when: [
+      { mac: true, commandCenter: false, overlayOpen: false, focusScope: "other" },
+      {
+        mac: true,
+        commandCenter: false,
+        overlayOpen: false,
+        focusScope: "message-input",
+        messageInputEmpty: true,
+      },
+    ],
+  },
   // --- Pane management (mac only) ---
   {
     id: "workspace-pane-split-right-cmd-backslash",

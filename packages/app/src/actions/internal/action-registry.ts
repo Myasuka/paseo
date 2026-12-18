@@ -43,6 +43,8 @@ export interface ActionInvocation {
   readonly owner: string | null;
   /** A position the caller picked, such as the third item. */
   readonly index?: number;
+  /** Preserve browsing focus instead of auto-focusing composer/terminal after cycling tabs. */
+  readonly preserveBrowsingFocus?: boolean;
 }
 
 /** Return this, synchronously, to pass the action on to the next handler or `run`. */
@@ -106,6 +108,7 @@ export interface ActionRegistryOptions {
 
 export interface ActionDispatchInput extends ScopeVisibilityOptions {
   index?: number;
+  preserveBrowsingFocus?: boolean;
 }
 
 export interface ActionRegistry {
@@ -276,6 +279,7 @@ export function createActionRegistry(options: ActionRegistryOptions): ActionRegi
       actionId,
       owner,
       ...(input?.index !== undefined ? { index: input.index } : {}),
+      ...(input?.preserveBrowsingFocus ? { preserveBrowsingFocus: true } : {}),
     };
   }
 

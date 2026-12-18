@@ -1,5 +1,9 @@
 import { useWorkspaceLayoutStore } from "@/stores/workspace-layout-store";
 import { usePanelStore } from "@/stores/panel-store";
+import {
+  clearWorkspaceTabAutoFocusSuppression,
+  suppressWorkspaceTabAutoFocus,
+} from "./tab-navigation-focus";
 
 /**
  * What the app's overlays (a phone's Explorer and agent list, the touch agent list) do when a
@@ -9,18 +13,24 @@ import { usePanelStore } from "@/stores/panel-store";
  */
 export type AppOverlays = "follow" | "keep";
 
-/** Reveals the actual destination after placement and deduplication, including existing tabs. */
-export function revealWorkspaceTab(
-  workspaceKey: string,
-  tabId: string | null,
-  { overlays = "follow" }: { overlays?: AppOverlays } = {},
-): string | null {
+function revealWorkspaceTabInternal(options: {
+  workspaceKey: string;
+  tabId: string | null;
+  overlays: AppOverlays;
+  preserveBrowsingFocus: boolean;
+}): string | null {
+  const { workspaceKey, tabId, overlays, preserveBrowsingFocus } = options;
   if (!tabId) return null;
   const store = useWorkspaceLayoutStore.getState();
   const destination = store.getTabDestination(workspaceKey, tabId);
   // Opening a sheet already reveals it, preserving the surface underneath.
   if (!destination) return null;
   if (destination.kind === "sheet") return tabId;
+  if (preserveBrowsingFocus) {
+    suppressWorkspaceTabAutoFocus(workspaceKey, tabId);
+  } else {
+    clearWorkspaceTabAutoFocusSuppression(workspaceKey);
+  }
   store.focusTab(workspaceKey, tabId);
   if (overlays === "keep") return tabId;
   const panels = usePanelStore.getState();
@@ -30,4 +40,32 @@ export function revealWorkspaceTab(
     panels.showMobileAgent();
   }
   return tabId;
+}
+
+/** Reveals the actual destination after placement and deduplication, including existing tabs. */
+export function revealWorkspaceTab(
+  workspaceKey: string,
+  tabId: string | null,
+  { overlays = "follow" }: { overlays?: AppOverlays } = {},
+): string | null {
+  return revealWorkspaceTabInternal({
+    workspaceKey,
+    tabId,
+    overlays,
+    preserveBrowsingFocus: false,
+  });
+}
+
+/** Reveals `tabId` during relative tab cycling without auto-focusing its composer or terminal. */
+export function revealWorkspaceTabPreservingBrowsingFocus(options: {
+  workspaceKey: string;
+  tabId: string | null;
+  overlays?: AppOverlays;
+}): string | null {
+  return revealWorkspaceTabInternal({
+    workspaceKey: options.workspaceKey,
+    tabId: options.tabId,
+    overlays: options.overlays ?? "follow",
+    preserveBrowsingFocus: true,
+  });
 }

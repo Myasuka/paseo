@@ -4,7 +4,7 @@ import type { KeyboardSourceInput } from "./sources/contract";
 import type { createOverlayRegistry } from "./overlays";
 
 interface KeyboardPipelineOptions {
-  getContext(): Omit<KeyboardShortcutContext, "focusScope">;
+  getContext(): Omit<KeyboardShortcutContext, "focusScope" | "messageInputEmpty" | "overlayOpen">;
   keybindings: KeybindingRegistry;
   isCapturing(): boolean;
   overlays: ReturnType<typeof createOverlayRegistry>;
@@ -27,6 +27,8 @@ export function createKeyboardPipeline(options: KeyboardPipelineOptions) {
       const result = options.keybindings.dispatchKeyDown(event, {
         ...options.getContext(),
         focusScope: input.focusScope,
+        messageInputEmpty: input.messageInputEmpty,
+        overlayOpen: options.overlays.hasActive(),
       });
       if (result.preventDefault) event.preventDefault();
       if (result.stopPropagation) event.stopPropagation();

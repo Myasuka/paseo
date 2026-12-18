@@ -124,7 +124,10 @@ function isBrowserNativeNavigationPrefix(prefix: BrowserShortcutPrefix, isMac: b
     !prefix.control &&
     !prefix.alt &&
     !prefix.shift &&
-    (prefix.code === "BracketLeft" || prefix.code === "BracketRight")
+    (prefix.code === "BracketLeft" ||
+      prefix.code === "BracketRight" ||
+      prefix.code === "ArrowLeft" ||
+      prefix.code === "ArrowRight")
   );
 }
 
@@ -164,6 +167,7 @@ function buildBrowserShortcutPrefixes(input: BrowserShortcutPolicyInput): Browse
     usesDesktopBindings: input.usesDesktopBindings,
     focusScope: "browser" as const,
     commandCenterOpen: false,
+    overlayOpen: false,
   };
 
   const step = input.chordState?.step ?? 0;

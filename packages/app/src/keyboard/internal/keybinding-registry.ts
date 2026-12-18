@@ -43,6 +43,7 @@ export interface KeybindingInput {
    * browser pane, forward the key-up for it.
    */
   holdRelease?: true;
+  preserveBrowsingFocus?: true;
 }
 
 export interface EffectiveKeybinding {
@@ -56,6 +57,7 @@ export interface EffectiveKeybinding {
   readonly preventDefault: boolean;
   readonly stopPropagation: boolean;
   readonly holdRelease: boolean;
+  readonly preserveBrowsingFocus: boolean;
   readonly isOverridden: boolean;
   readonly registeredAt: number;
 }
@@ -267,6 +269,7 @@ function buildEffective(
     preventDefault: input.preventDefault ?? true,
     stopPropagation: input.stopPropagation ?? true,
     holdRelease: input.holdRelease === true,
+    preserveBrowsingFocus: input.preserveBrowsingFocus === true,
     isOverridden: resolved.isOverridden,
     registeredAt: stored.registeredAt,
   };
@@ -597,7 +600,16 @@ export function createKeybindingRegistry(options: KeybindingRegistryOptions): Ke
   /** Dispatches `binding`'s action; whether the action took the key. */
   function dispatchBinding(binding: EffectiveKeybinding, event: KeyboardShortcutInput): boolean {
     const index = suppliesIndex(binding) ? (parseDigit(event) ?? undefined) : undefined;
-    return actions.dispatch(binding.actionId, index !== undefined ? { index } : undefined);
+    const preserveBrowsingFocus = binding.preserveBrowsingFocus || undefined;
+    return actions.dispatch(
+      binding.actionId,
+      index !== undefined || preserveBrowsingFocus
+        ? {
+            ...(index !== undefined ? { index } : {}),
+            ...(preserveBrowsingFocus ? { preserveBrowsingFocus: true } : {}),
+          }
+        : undefined,
+    );
   }
 
   function handledBy(binding: EffectiveKeybinding): KeybindingDispatchResult {
@@ -639,6 +651,7 @@ export function createKeybindingRegistry(options: KeybindingRegistryOptions): Ke
       preventDefault: true,
       stopPropagation: true,
       holdRelease: false,
+      preserveBrowsingFocus: false,
       isOverridden: isOverride,
       registeredAt: 0,
     };

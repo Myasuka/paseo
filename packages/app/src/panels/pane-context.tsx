@@ -79,6 +79,10 @@ export function usePaneHost(): PaneHost | null {
   return useContext(PaneContext)?.host ?? null;
 }
 
+export function useOptionalPaneTabId(): string | null {
+  return useContext(PaneContext)?.tabId ?? null;
+}
+
 export function usePaneFocus(): PaneFocusContextValue {
   const value = useContext(PaneFocusContext);
   invariant(value, "PaneFocusContext is required");
