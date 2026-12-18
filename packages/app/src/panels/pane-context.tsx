@@ -79,7 +79,6 @@ export function usePaneHost(): PaneHost | null {
   return useContext(PaneContext)?.host ?? null;
 }
 
-/** The tab id of the pane around this component, or null outside a workspace tab pane. */
 export function useOptionalPaneTabId(): string | null {
   return useContext(PaneContext)?.tabId ?? null;
 }
@@ -88,6 +87,11 @@ export function usePaneFocus(): PaneFocusContextValue {
   const value = useContext(PaneFocusContext);
   invariant(value, "PaneFocusContext is required");
   return value;
+}
+
+/** The focus of the pane around this component, or null on a screen with no panes. */
+export function useEnclosingPaneFocus(): PaneFocusContextValue | null {
+  return useContext(PaneFocusContext);
 }
 
 export function useOptionalPaneFocus(): PaneFocusContextValue | null {

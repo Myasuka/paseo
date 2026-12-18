@@ -15,6 +15,7 @@ import { openAgentRoute, seedMockAgentWorkspace } from "../support/helpers/mock-
 import { seedWorkspace } from "../support/helpers/seed-client";
 import { getServerId } from "../support/helpers/server-id";
 import { waitForSidebarHydration } from "../support/helpers/workspace-ui";
+import { panZoomedImage } from "../support/helpers/zoomable-image";
 
 const APP_SETTINGS_KEY = "@paseo:app-settings";
 
@@ -142,6 +143,37 @@ async function seedAgentWithFileLink(input: LinkedFile) {
 }
 
 test.describe("CodeMirror workspace file editing", () => {
+  test("toggles comments using each file language's tokens", async ({ page, withWorkspace }) => {
+    const workspace = await withWorkspace({ prefix: "file-comment-shortcut-" });
+    const sources = [
+      { filename: "comment.ts", content: "const value = 1;", commented: "// const value = 1;" },
+      { filename: "comment.py", content: "value = 1", commented: "# value = 1" },
+      { filename: "comment.css", content: "body {}", commented: "/* body {} */" },
+    ];
+    for (const source of sources) {
+      await writeFile(path.join(workspace.repoPath, source.filename), source.content, "utf8");
+    }
+    await workspace.navigateTo();
+    for (const source of sources) {
+      await openWorkspaceFile(page, source.filename);
+      await editor(page).click();
+      await editor(page).press("ControlOrMeta+/");
+      await expect(editor(page)).toHaveText(source.commented);
+      await expect
+        .poll(() => readFile(path.join(workspace.repoPath, source.filename), "utf8"))
+        .toBe(source.commented);
+      await editor(page).press("ControlOrMeta+/");
+      await expect(editor(page)).toHaveText(source.content);
+      await expect
+        .poll(() => readFile(path.join(workspace.repoPath, source.filename), "utf8"))
+        .toBe(source.content);
+    }
+    await test.info().attach("comment-shortcut", {
+      body: await page.screenshot(),
+      contentType: "image/png",
+    });
+  });
+
   test("downloads an assistant-linked binary outside the workspace", async ({ page }, testInfo) => {
     const filePath = testInfo.outputPath("outside.bin");
     const source = Buffer.from([0, 1, 128, 255]);
@@ -311,8 +343,9 @@ test.describe("CodeMirror workspace file editing", () => {
 
       const fileLink = page.getByRole("link", { name: "Open target" }).first();
       await expect(fileLink).toBeVisible({ timeout: 15_000 });
+      await expect(fileLink).not.toHaveAttribute("title");
       await fileLink.hover();
-      await expect(fileLink).toHaveAttribute("title", "src/target.ts:42-45");
+      await expect(page.getByRole("tooltip")).toContainText("src/target.ts:42-45");
     } finally {
       await workspace.cleanup();
     }
@@ -753,6 +786,10 @@ test.describe("CodeMirror workspace file editing", () => {
     const imagePath = path.join(workspace.repoPath, "pixel.png");
     await writeFile(markdownPath, "# First heading\n", "utf8");
     await writeFile(imagePath, RED_PIXEL);
+    await writeFile(
+      path.join(workspace.repoPath, "shape.svg"),
+      await readFile(path.resolve(__dirname, "../mobile/fixtures/native-preview.svg")),
+    );
     await workspace.navigateTo();
     await openWorkspaceFile(page, "notes.md");
 
@@ -793,13 +830,30 @@ test.describe("CodeMirror workspace file editing", () => {
     const transformedContent = imageCanvas.locator(":scope > div").first();
     const fittedImageBox = await transformedContent.boundingBox();
     expect(fittedImageBox).not.toBeNull();
-    await page.getByRole("button", { name: "Zoom in", exact: true }).click();
+    const imageCanvasBox = await imageCanvas.boundingBox();
+    expect(imageCanvasBox).not.toBeNull();
+    await page.getByTestId("zoomable-viewport-toolbar").hover();
+    const zoomIn = page.getByRole("button", { name: "Zoom in", exact: true });
+    await zoomIn.click();
     await expect
       .poll(async () => (await transformedContent.boundingBox())?.width ?? 0)
       .toBeGreaterThan(fittedImageBox!.width * 1.2);
+    await zoomIn.click();
+    await zoomIn.click();
+    await zoomIn.click();
+    await zoomIn.click();
+    await expect
+      .poll(async () => (await transformedContent.boundingBox())?.width ?? 0)
+      .toBeGreaterThan(imageCanvasBox!.width + 200);
+    await panZoomedImage(page, "image-file-preview");
     const initialSource = await image.getAttribute("src");
     await writeFile(imagePath, BLUE_PIXEL);
     await expect.poll(() => image.getAttribute("src")).not.toBe(initialSource);
+
+    await openWorkspaceFile(page, "shape.svg");
+    await expect(imageCanvas).toBeVisible();
+    await expect(image).toBeVisible();
+    await expect(image).toHaveJSProperty("naturalWidth", 240);
   });
 
   test("renders local relative images inside Markdown preview", async ({ page, withWorkspace }) => {

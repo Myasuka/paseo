@@ -9,8 +9,6 @@ export function attachDomKeyboardSource(handlers: KeyboardSourceHandlers): () =>
       target: event.target,
       commandCenterOpen: handlers.commandCenterOpen(),
     });
-    const messageInputEmpty =
-      focusScope === "message-input" ? isMessageInputTargetEmpty(event.target) : false;
     handlers.keyDown({
       event: {
         key: event.key,
@@ -25,7 +23,9 @@ export function attachDomKeyboardSource(handlers: KeyboardSourceHandlers): () =>
         stopPropagation: () => event.stopImmediatePropagation(),
       },
       focusScope,
-      messageInputEmpty,
+      ...(focusScope === "message-input"
+        ? { messageInputEmpty: isMessageInputTargetEmpty(event.target) }
+        : {}),
       captureFocusRestore() {
         const target = event.target instanceof Element ? event.target : null;
         const editable = target?.closest("textarea, input, [contenteditable='true']");

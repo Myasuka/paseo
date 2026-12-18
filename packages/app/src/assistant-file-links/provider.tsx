@@ -9,24 +9,26 @@ import {
 } from "react";
 import React from "react";
 import type { ToastApi } from "@/components/toast-host";
-import type { NavigateToAgentInput } from "@/utils/navigate-to-agent";
 import type { OpenFileDisposition } from "@/workspace/file-open";
 import type { InlinePathTarget } from "./parse";
 import type { AssistantFileLinkContext, GetDirectorySuggestions } from "./resolver";
 
 export interface AssistantFileLinkDaemonClient {
-  readFile?: import("@getpaseo/client/internal/daemon-client").DaemonClient["readFile"];
+  readFileConditional?: import("@getpaseo/client/internal/daemon-client").DaemonClient["readFileConditional"];
   getDirectorySuggestions: GetDirectorySuggestions;
+  /** Without it, a link to a folder is taken for a file. */
+  listDirectory?: (root: string, path: string) => Promise<unknown>;
 }
 
 export interface AssistantFileLinkResolverConfig {
   client?: AssistantFileLinkDaemonClient | null;
   serverId?: string;
+  /** The workspace the Markdown belongs to, for actions that change its panes. */
+  workspaceId?: string;
   workspaceRoot?: string;
   relativePathBase?: string;
   onOpenWorkspaceFile?: (target: InlinePathTarget, disposition: OpenFileDisposition) => void;
-  onNavigateToAgent?: (target: NavigateToAgentInput) => void;
-  onOpenExternalUrl?: (url: string) => void | Promise<void>;
+  onOpenBrowserUrl?: (url: string) => void;
   toast?: ToastApi | null;
 }
 
@@ -57,32 +59,32 @@ export function useAssistantFileLinkEnvironmentBridge() {
 export function AssistantFileLinkResolverProvider({
   client,
   serverId,
+  workspaceId,
   workspaceRoot,
   relativePathBase,
   onOpenWorkspaceFile,
-  onNavigateToAgent,
-  onOpenExternalUrl,
+  onOpenBrowserUrl,
   toast,
   children,
 }: AssistantFileLinkResolverProviderProps) {
   const configRef = useRef<AssistantFileLinkResolverConfig>({
     client,
     serverId,
+    workspaceId,
     workspaceRoot,
     relativePathBase,
     onOpenWorkspaceFile,
-    onNavigateToAgent,
-    onOpenExternalUrl,
+    onOpenBrowserUrl,
     toast,
   });
   configRef.current = {
     client,
     serverId,
+    workspaceId,
     workspaceRoot,
     relativePathBase,
     onOpenWorkspaceFile,
-    onNavigateToAgent,
-    onOpenExternalUrl,
+    onOpenBrowserUrl,
     toast,
   };
 

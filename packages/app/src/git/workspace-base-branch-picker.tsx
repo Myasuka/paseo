@@ -1,6 +1,6 @@
 import { useCallback, useMemo, useRef, useState } from "react";
 import { Text, View } from "react-native";
-import { GitBranch } from "lucide-react-native";
+import GitBranch from "lucide-react-native/icons/git-branch";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useFetchQuery } from "@/data/query";
 import { useTranslation } from "react-i18next";
@@ -14,12 +14,15 @@ import { useHostRuntimeClient, useHostRuntimeIsConnected } from "@/runtime/host-
 import { useSessionStore } from "@/stores/session-store";
 import { useDebouncedValue } from "@/hooks/use-debounced-value";
 import { invalidateCheckoutGitQueriesForClient } from "./query-keys";
+import { workspaceBaseBranchLabel } from "./workspace-base-branch-label";
 
 interface Props {
   serverId: string;
   workspaceId?: string | null;
   cwd: string;
   baseRef: string | null;
+  /** The checkout has origin, so a local base needs telling apart from origin's branch. */
+  hasRemote: boolean;
   mode?: "worktree" | "local";
   onSelectLocalBase?: (ref: string) => void;
 }
@@ -37,6 +40,7 @@ export function WorkspaceBaseBranchPicker({
   workspaceId,
   cwd,
   baseRef,
+  hasRemote,
   mode = "worktree",
   onSelectLocalBase,
 }: Props) {
@@ -88,7 +92,9 @@ export function WorkspaceBaseBranchPicker({
   );
   const error = (isLocalMode ? null : mutation.error) ?? branches.error;
   const title = t("workspace.git.diff.baseBranch.title");
-  const label = baseRef ? refLabel(baseRef).replace(/^origin\//, "") : t("workspace.git.diff.base");
+  const label = baseRef
+    ? workspaceBaseBranchLabel(baseRef, { hasRemote })
+    : t("workspace.git.diff.base");
 
   const { reset, mutate, isPending } = mutation;
   const { refetch, isError } = branches;

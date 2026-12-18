@@ -11,7 +11,10 @@ import { AssistantFileLinkResolverProvider } from "./provider";
 import type { DirectorySuggestionResult } from "./resolver";
 import { useAssistantFileLinkActions, useFileLink } from "./use-file-link";
 import type { OpenFileDisposition } from "@/workspace/file-open";
-import type { NavigateToAgentInput } from "@/utils/navigate-to-agent";
+
+vi.mock("@/utils/open-external-url", () => ({
+  openExternalUrl: vi.fn(async () => {}),
+}));
 
 const SOURCE = {
   href: "http://dumm.md",
@@ -65,6 +68,7 @@ interface TestClient {
     matchMode: "suffix";
     limit: number;
   }) => Promise<DirectorySuggestionResult>;
+  listDirectory?: (root: string, path: string) => Promise<unknown>;
 }
 
 function createQueryClient(): QueryClient {
@@ -84,13 +88,7 @@ function createToast(): ToastApi {
   };
 }
 
-function createWrapper(input: {
-  client: TestClient;
-  openedFiles: OpenedFile[];
-  navigatedAgents?: NavigateToAgentInput[];
-  openedExternalUrls?: string[];
-  toast?: ToastApi;
-}) {
+function createWrapper(input: { client: TestClient; openedFiles: OpenedFile[]; toast?: ToastApi }) {
   const queryClient = createQueryClient();
   return function Wrapper({ children }: { children: ReactNode }) {
     const openWorkspaceFile = useCallback(
@@ -99,12 +97,6 @@ function createWrapper(input: {
       },
       [],
     );
-    const onNavigateToAgent = useCallback((target: NavigateToAgentInput) => {
-      input.navigatedAgents?.push(target);
-    }, []);
-    const onOpenExternalUrl = useCallback(async (url: string) => {
-      input.openedExternalUrls?.push(url);
-    }, []);
 
     return (
       <QueryClientProvider client={queryClient}>
@@ -113,8 +105,6 @@ function createWrapper(input: {
           serverId="server-1"
           workspaceRoot="/Users/test/project"
           onOpenWorkspaceFile={openWorkspaceFile}
-          onNavigateToAgent={onNavigateToAgent}
-          onOpenExternalUrl={onOpenExternalUrl}
           toast={input.toast}
         >
           {children}
@@ -356,137 +346,81 @@ describe("useFileLink", () => {
     expect(getDirectorySuggestions).toHaveBeenCalledTimes(1);
     expect(openedFiles).toEqual([]);
   });
+});
 
-  it.each([
-    {
-      label: "markdown link",
-      source: { href: "paseo://h/srv_1/agent/a_1", text: "跳转到 Agent", markup: "markdown" },
-      expected: { serverId: "srv_1", agentId: "a_1" },
-    },
-    {
-      label: "bare linkify link",
-      source: {
-        href: "paseo://h/srv_1/agent/a_1",
-        text: "paseo://h/srv_1/agent/a_1",
-        markup: "linkify",
-      },
-      expected: { serverId: "srv_1", agentId: "a_1" },
-    },
-    {
-      label: "inline code link with percent-encoding",
-      source: {
-        href: "paseo://h/srv%201/agent/a%3A2",
-        text: "paseo://h/srv%201/agent/a%3A2",
-        markup: "inline-code",
-      },
-      expected: { serverId: "srv 1", agentId: "a:2" },
-    },
-  ])("navigates valid paseo:// agent deep links in-app ($label)", async ({ source, expected }) => {
-    const getDirectorySuggestions = vi.fn(async () => resolvedSuggestions([]));
-    const openedFiles: OpenedFile[] = [];
-    const navigatedAgents: NavigateToAgentInput[] = [];
-    const openedExternalUrls: string[] = [];
-    const toast = createToast();
-
-    const { result } = renderHook(() => useFileLink(source), {
-      wrapper: createWrapper({
-        client: { getDirectorySuggestions },
-        openedFiles,
-        navigatedAgents,
-        openedExternalUrls,
-        toast,
-      }),
-    });
-
-    expect(result.current.target).toBeNull();
-    expect(result.current.tooltipPath).toBeNull();
-
-    act(() => {
-      result.current.onHoverIn();
-      result.current.onPress();
-    });
-
-    await waitFor(() => {
-      expect(navigatedAgents).toEqual([expected]);
-    });
-    expect(openedExternalUrls).toEqual([]);
-    expect(getDirectorySuggestions).not.toHaveBeenCalled();
-    expect(openedFiles).toEqual([]);
-    expect(toast.show).not.toHaveBeenCalled();
+describe("inspecting a link before acting on it", () => {
+  afterEach(() => {
+    cleanup();
   });
 
-  it("navigates paseo:// agent deep links via useAssistantFileLinkActions.open", async () => {
-    const getDirectorySuggestions = vi.fn(async () => resolvedSuggestions([]));
-    const openedFiles: OpenedFile[] = [];
-    const navigatedAgents: NavigateToAgentInput[] = [];
-    const openedExternalUrls: string[] = [];
-    const toast = createToast();
-
-    const { result } = renderHook(() => useAssistantFileLinkActions(), {
-      wrapper: createWrapper({
-        client: { getDirectorySuggestions },
-        openedFiles,
-        navigatedAgents,
-        openedExternalUrls,
-        toast,
-      }),
-    });
-
-    const source = {
-      href: "paseo://h/srv_2/agent/a_9",
-      text: "跳转到 Agent",
-      markup: "markdown",
+  /** A workspace holding `docs/notes.md` and the folder `src/utils`. */
+  function inspectLinks(toast?: ToastApi) {
+    const client: TestClient = {
+      getDirectorySuggestions: async ({ query }) =>
+        resolvedSuggestions(query === "notes.md" ? [{ path: "docs/notes.md", kind: "file" }] : []),
+      listDirectory: async (_root, path) => {
+        if (path !== "src/utils") throw new Error("not a directory");
+        return {};
+      },
     };
-    expect(result.current.canResolveFile(source)).toBe(false);
+    return renderHook(() => useAssistantFileLinkActions(), {
+      wrapper: createWrapper({ client, openedFiles: [], toast }),
+    }).result.current;
+  }
 
-    act(() => {
-      result.current.open(source, "preferred");
-    });
+  function pathInspection(inspection: ReturnType<ReturnType<typeof inspectLinks>["inspect"]>) {
+    if (inspection?.kind !== "path") throw new Error("Expected a path link");
+    return inspection;
+  }
 
-    await waitFor(() => {
-      expect(navigatedAgents).toEqual([{ serverId: "srv_2", agentId: "a_9" }]);
+  it("reports a web link by its URL", () => {
+    const links = inspectLinks();
+
+    expect(links.inspect({ href: "https://example.test/doc" })).toEqual({
+      kind: "url",
+      url: "https://example.test/doc",
     });
-    expect(openedExternalUrls).toEqual([]);
-    expect(getDirectorySuggestions).not.toHaveBeenCalled();
-    expect(openedFiles).toEqual([]);
-    expect(toast.show).not.toHaveBeenCalled();
   });
 
-  it("does not trigger agent navigation or file lookups for invalid paseo:// URLs", async () => {
-    const getDirectorySuggestions = vi.fn(async () => resolvedSuggestions([]));
-    const openedFiles: OpenedFile[] = [];
-    const navigatedAgents: NavigateToAgentInput[] = [];
-    const openedExternalUrls: string[] = [];
-    const toast = createToast();
-
-    const { result } = renderHook(
-      () => useFileLink({ href: "paseo://invalid", text: "bad", markup: "markdown" }),
-      {
-        wrapper: createWrapper({
-          client: { getDirectorySuggestions },
-          openedFiles,
-          navigatedAgents,
-          openedExternalUrls,
-          toast,
-        }),
-      },
+  it("finds the file a bare name refers to without opening it", async () => {
+    const links = inspectLinks();
+    const report = pathInspection(
+      links.inspect({ href: "notes.md", text: "notes.md", markup: "linkify" }),
     );
 
-    expect(result.current.target).toBeNull();
-    expect(result.current.tooltipPath).toBeNull();
+    expect(report.written.kind).toBe("file");
+    await expect(report.lookup()).resolves.toEqual({ path: "docs/notes.md", kind: "file" });
+  });
 
-    act(() => {
-      result.current.onHoverIn();
-      result.current.onPress();
-    });
+  it("tells a folder from a file by asking the host", async () => {
+    const links = inspectLinks();
 
-    await waitFor(() => {
-      expect(openedExternalUrls).toEqual(["paseo://invalid"]);
+    await expect(pathInspection(links.inspect({ href: "src/utils" })).lookup()).resolves.toEqual({
+      path: "src/utils",
+      kind: "directory",
     });
-    expect(navigatedAgents).toEqual([]);
-    expect(getDirectorySuggestions).not.toHaveBeenCalled();
-    expect(openedFiles).toEqual([]);
+  });
+
+  it("knows a trailing slash names a folder before asking", () => {
+    const links = inspectLinks();
+
+    expect(pathInspection(links.inspect({ href: "src/utils/" })).written.kind).toBe("directory");
+  });
+
+  it("says a name was not found only when asked to", async () => {
+    const toast = createToast();
+    const missing = pathInspection(
+      inspectLinks(toast).inspect({ href: "gone.md", text: "gone.md", markup: "linkify" }),
+    );
+
+    await expect(missing.lookup()).resolves.toBeNull();
     expect(toast.show).not.toHaveBeenCalled();
+
+    missing.reportNotFound();
+    expect(toast.show).toHaveBeenCalledWith(expect.stringContaining("gone.md"), {
+      variant: "error",
+      testID: "assistant-file-link-not-found-toast",
+    });
   });
 });
 
