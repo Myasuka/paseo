@@ -89,3 +89,7 @@ export function usePaneFocus(): PaneFocusContextValue {
 export function useEnclosingPaneFocus(): PaneFocusContextValue | null {
   return useContext(PaneFocusContext);
 }
+
+export function useOptionalPaneFocus(): PaneFocusContextValue | null {
+  return useContext(PaneFocusContext);
+}
